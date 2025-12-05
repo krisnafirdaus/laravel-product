@@ -4,52 +4,40 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\Product;
 
 class ProductController extends Controller
 {
-    // Data dummy (simulasi database)
-    private $products = [
-        ['id' => 1, 'name' => 'Laptop Gaming', 'price' => 15000000, 'stock' => 10, 'category' => 'Electronics'],
-        ['id' => 2, 'name' => 'Mouse Wireless', 'price' => 250000, 'stock' => 50, 'category' => 'Electronics'],
-        ['id' => 3, 'name' => 'Keyboard Mechanical', 'price' => 1200000, 'stock' => 25, 'category' => 'Electronics'],
-        ['id' => 4, 'name' => 'Monitor 24 inch', 'price' => 3500000, 'stock' => 15, 'category' => 'Electronics'],
-        ['id' => 5, 'name' => 'Headset Gaming', 'price' => 800000, 'stock' => 30, 'category' => 'Electronics'],
-    ];
-
     /**
      * GET /api/v1/products
      * Menampilkan semua produk dengan filter opsional
      */
     public function index(Request $request)
     {
-        $data = $this->products;
+        $query = Product::query();
         
         // Filter by category (optional)
         if ($request->has('category')) {
-            $data = array_filter($data, function($product) use ($request) {
-                return strtolower($product['category']) === strtolower($request->category);
-            });
+            $query->where('category', $request->category);
         }
         
         // Filter by min_price (optional)
         if ($request->has('min_price')) {
-            $data = array_filter($data, function($product) use ($request) {
-                return $product['price'] >= $request->min_price;
-            });
+            $query->where('price', '>=', $request->min_price);
         }
         
         // Filter by max_price (optional)
         if ($request->has('max_price')) {
-            $data = array_filter($data, function($product) use ($request) {
-                return $product['price'] <= $request->max_price;
-            });
+            $query->where('price', '<=', $request->max_price);
         }
+        
+        $products = $query->get();
         
         return response()->json([
             'status' => 'success',
             'message' => 'Data produk berhasil diambil',
-            'total' => count($data),
-            'data' => array_values($data)
+            'total' => $products->count(),
+            'data' => $products
         ]);
     }
 
@@ -68,13 +56,13 @@ class ProductController extends Controller
             'description' => 'nullable|string|max:500'
         ]);
         
-        // Simulasi create (dalam real app, simpan ke database)
-        $newProduct = array_merge(['id' => 6], $validated);
+        // Simpan ke database
+        $product = Product::create($validated);
         
         return response()->json([
             'status' => 'success',
             'message' => 'Produk berhasil ditambahkan',
-            'data' => $newProduct
+            'data' => $product
         ], 201);
     }
 
@@ -84,7 +72,7 @@ class ProductController extends Controller
      */
     public function show(string $id)
     {
-        $product = collect($this->products)->firstWhere('id', (int) $id);
+        $product = Product::find($id);
         
         if (!$product) {
             return response()->json([
@@ -94,8 +82,8 @@ class ProductController extends Controller
         }
         
         // Tambahkan info tambahan
-        $product['formatted_price'] = 'Rp ' . number_format($product['price'], 0, ',', '.');
-        $product['availability'] = $product['stock'] > 0 ? 'In Stock' : 'Out of Stock';
+        $product->formatted_price = 'Rp ' . number_format($product->price, 0, ',', '.');
+        $product->availability = $product->stock > 0 ? 'In Stock' : 'Out of Stock';
         
         return response()->json([
             'status' => 'success',
@@ -109,7 +97,7 @@ class ProductController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $product = collect($this->products)->firstWhere('id', (int) $id);
+        $product = Product::find($id);
         
         if (!$product) {
             return response()->json([
@@ -125,13 +113,12 @@ class ProductController extends Controller
             'category' => 'sometimes|string|in:Electronics,Fashion,Food,Books,Sports'
         ]);
         
-        // Simulasi update
-        $updatedProduct = array_merge($product, $validated);
+        $product->update($validated);
         
         return response()->json([
             'status' => 'success',
             'message' => 'Produk berhasil diupdate',
-            'data' => $updatedProduct
+            'data' => $product
         ]);
     }
 
@@ -141,7 +128,7 @@ class ProductController extends Controller
      */
     public function destroy(string $id)
     {
-        $product = collect($this->products)->firstWhere('id', (int) $id);
+        $product = Product::find($id);
         
         if (!$product) {
             return response()->json([
@@ -149,6 +136,8 @@ class ProductController extends Controller
                 'message' => 'Produk tidak ditemukan'
             ], 404);
         }
+        
+        $product->delete();
         
         return response()->json([
             'status' => 'success',
